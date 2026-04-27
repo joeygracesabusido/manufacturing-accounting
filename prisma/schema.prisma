@@ -30,6 +30,8 @@ model Company {
   purchaseOrders PurchaseOrder[]
   disbursements Disbursement[]
   users         User[]
+  boms            BillOfMaterials[]
+  builds          ManufacturingBuild[]
 }
 
 model Account {
@@ -178,9 +180,62 @@ model InventoryItem {
   updatedAt  DateTime       @updatedAt
 
   transactions InventoryTransaction[]
+  boms          BillOfMaterials[] @relation("FinishedGood")
+  bomItems      BOMItem[]         @relation("Component")
 
   @@unique([companyId, code])
 }
+
+model BillOfMaterials {
+  id             String   @id @default(cuid())
+  companyId      String
+  company       Company  @relation(fields: [companyId], references: [id])
+  finishedGoodId String
+  finishedGood   InventoryItem @relation("FinishedGood", fields: [finishedGoodId], references: [id])
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  items          BOMItem[]
+  builds         ManufacturingBuild[]
+
+  @@unique([companyId, finishedGoodId])
+}
+
+model BOMItem {
+  id              String   @id @default(cuid())
+  bomId           String
+  bom             BillOfMaterials @relation(fields: [bomId], references: [id], onDelete: Cascade)
+  componentItemId String
+  componentItem   InventoryItem @relation("Component", fields: [componentItemId], references: [id])
+  quantity        Decimal  @db.Decimal(15, 4)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model ManufacturingBuild {
+  id               String   @id @default(cuid())
+  companyId        String
+  company          Company  @relation(fields: [companyId], references: [id])
+  projectId        String?
+  project          Project? @relation(fields: [projectId], references: [id])
+  bomId            String
+  bom              BillOfMaterials @relation(fields: [bomId], references: [id])
+  quantityProduced Decimal   @db.Decimal(15, 2)
+  totalCost        Decimal   @db.Decimal(15, 2)
+  unitCost         Decimal   @db.Decimal(15, 4)
+  date             DateTime @default(now())
+  status           BuildStatus @default(COMPLETED)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+}
+
+enum BuildStatus {
+  PLANNED
+  IN_PROGRESS
+  COMPLETED
+}
+
 
 enum InventoryCategory {
   RAW_MATERIALS
@@ -208,6 +263,8 @@ enum InvTransactionType {
   RECEIPT
   ISSUE
   ADJUSTMENT
+  MANUFACTURING_ISSUE
+  MANUFACTURING_RECEIPT
 }
 
 model Invoice {
